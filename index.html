@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Canvas True or False Quiz</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #2c3e50; 
+            flex-direction: column;
+            font-family: Arial, sans-serif;
+            color: #ecf0f1;
+        }
+        canvas {
+            border: 5px solid #3498db; 
+            background-color: #ecf0f1; 
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+        h1 {
+            color: #f39c12; 
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Interactive True or False Challenge</h1>
+    <canvas id="quizCanvas" width="700" height="400"></canvas>
+
+    <script>
+        const canvas = document.getElementById('quizCanvas');
+        const ctx = canvas.getContext('2d');
+        const CANVAS_WIDTH = canvas.width;
+        const CANVAS_HEIGHT = canvas.height;
+
+        // --- QUIZ DATA organized by subject ---
+        const ALL_QUIZ_DATA = {
+            "Science": [
+                {
+                    question: "Water boils at 100° Celsius at sea level.",
+                    answer: true,
+                    rationale: "The boiling point of pure water at standard atmospheric pressure is defined as 100°C."
+                },
+                {
+                    question: "The smallest bone in the human body is the femur.",
+                    answer: false,
+                    rationale: "The smallest bone is the stapes (stirrup) in the middle ear; the femur is the largest."
+                },
+                {
+                    question: "Photosynthesis is the process by which plants convert carbon dioxide and water into glucose and oxygen.",
+                    answer: true,
+                    rationale: "This accurately describes photosynthesis, essential for plant life and oxygen production."
+                },
+                {
+                    question: "A light-year is a unit of time.",
+                    answer: false,
+                    rationale: "A light-year is a unit of astronomical distance, the distance light travels in one Earth year."
+                },
+                 {
+                    question: "The chemical formula for water is HO2.",
+                    answer: false,
+                    rationale: "The chemical formula for water is H2O, meaning it has two hydrogen atoms and one oxygen atom."
+                },
+                {
+                    question: "Sound travels faster than light.",
+                    answer: false,
+                    rationale: "Light is much faster than sound, which is why you see lightning before you hear thunder."
+                },
+            ],
+            "History": [
+                {
+                    question: "The ancient Romans invented concrete.",
+                    answer: true,
+                    rationale: "The ancient Romans developed a durable concrete (opus caementicium) used in many famous structures."
+                },
+                {
+                    question: "The last ruling monarch of Russia was Peter the Great.",
+                    answer: false,
+                    rationale: "The last Tsar was Nicholas II, who abdicated in 1917. Peter the Great ruled much earlier."
+                },
+                {
+                    question: "Cleopatra was ethnically Egyptian.",
+                    answer: false,
+                    rationale: "Cleopatra was of Macedonian Greek descent, part of the Ptolemaic dynasty that ruled Egypt."
+                },
+                {
+                    question: "The United States purchased the Louisiana Territory from Spain.",
+                    answer: false,
+                    rationale: "The U.S. purchased the Louisiana Territory from France in 1803."
+                },
+                 {
+                    question: "World War I ended in 1918.",
+                    answer: true,
+                    rationale: "Hostilities ended with the Armistice of 11 November 1918."
+                },
+            ],
+            "General Knowledge": [
+                 {
+                    question: "The Great Wall of China is visible from space with the naked eye.",
+                    answer: false,
+                    rationale: "It is too narrow and blends with its surroundings to be easily seen from orbit without aid."
+                },
+                {
+                    question: "A triangle can have two obtuse angles.",
+                    answer: false,
+                    rationale: "The sum of a triangle's interior angles is 180°, and two obtuse angles would exceed that."
+                },
+                {
+                    question: "Brazil is the only country in South America where Spanish is the official language.",
+                    answer: false,
+                    rationale: "The official language of Brazil is Portuguese."
+                },
+                {
+                    question: "The capital city of Australia is Sydney.",
+                    answer: false,
+                    rationale: "The capital city of Australia is Canberra."
+                },
+                {
+                    question: "A group of crows is called a murder.",
+                    answer: true,
+                    rationale: "Yes, 'a murder of crows' is a well-known collective noun."
+                },
+            ],
+            "Maths": [
+                {
+                    question: "The mathematical constant π (Pi) is exactly equal to 22/7.",
+                    answer: false,
+                    rationale: "22/7 is only an approximation of Pi; Pi is an irrational number and cannot be expressed as a simple fraction."
+                },
+                {
+                    question: "All prime numbers are odd numbers.",
+                    answer: false,
+                    rationale: "The number 2 is a prime number, and it is an even number."
+                },
+                {
+                    question: "The square root of a negative number is called an imaginary number.",
+                    answer: true,
+                    rationale: "Imaginary numbers are defined as numbers that can be written as a real number multiplied by the imaginary unit 'i', where i² = -1."
+                },
+                {
+                    question: "In a geometric sequence, the ratio between consecutive terms is constant.",
+                    answer: true,
+                    rationale: "This constant ratio is known as the common ratio, a defining characteristic of a geometric sequence."
+                },
+                {
+                    question: "If you roll two standard six-sided dice, the probability of rolling a total of 13 is zero.",
+                    answer: true,
+                    rationale: "The maximum sum you can get from two six-sided dice is 12 (6+6), so 13 is impossible."
+                },
+            ]
+        };
+        const SUBJECTS = ["Science", "History", "General Knowledge", "Maths"];
+
+
+        // --- GAME STATE ---
+        let gameState = 'selection'; // 'selection', 'quiz', 'finished'
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let isAnswered = false; 
+        let resultMessage = '';
+        let currentQuizData = []; 
+        let buttonAnimation = { true: 0, false: 0 }; 
+
+        // --- UI ELEMENTS & CONSTANTS ---
+        const BUTTON_WIDTH = 150;
+        const BUTTON_HEIGHT = 50;
+        const QUESTION_BUTTON_Y = 300;
+        const TRUE_X = CANVAS_WIDTH / 2 - BUTTON_WIDTH - 20;
+        const FALSE_X = CANVAS_WIDTH / 2 + 20;
+
+        // --- Drawing Functions ---
+
+        function drawButton(x, y, width, height, text, color, animationScale = 0) {
+            const currentWidth = width + animationScale * 10;
+            const currentHeight = height + animationScale * 10;
+            const currentX = x - animationScale * 5;
+            const currentY = y - animationScale * 5;
+
+            ctx.fillStyle = color;
+            ctx.fillRect(currentX, currentY, currentWidth, currentHeight);
+
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(currentX, currentY, currentWidth, currentHeight);
+
+            ctx.fillStyle = '#fff';
+            ctx.font = '24px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, currentX + currentWidth / 2, currentY + currentHeight / 2);
+            return { x: currentX, y: currentY, width: currentWidth, height: currentHeight };
+        }
+
+        function drawQuestion(q) {
+            ctx.fillStyle = '#34495e'; 
+            ctx.font = '24px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+
+            const maxLineWidth = CANVAS_WIDTH - 40;
+            let words = q.split(' ');
+            let line = '';
+            let y = 80;
+
+            for (let n = 0; n < words.length; n++) {
+                let testLine = line + words[n] + ' ';
+                let metrics = ctx.measureText(testLine);
+                if (metrics.width > maxLineWidth && n > 0) {
+                    ctx.fillText(line, CANVAS_WIDTH / 2, y);
+                    line = words[n] + ' ';
+                    y += 30;
+                } else {
+                    line = testLine;
+                }
+            }
+            ctx.fillText(line, CANVAS_WIDTH / 2, y);
+        }
+
+        function drawScore() {
+            ctx.fillStyle = '#2980b9'; 
+            ctx.font = '20px Arial';
+            ctx.textAlign = 'left';
+            ctx.fillText(`Subject: ${currentQuizData[0].subject || 'Unknown'}`, 20, 30);
+            ctx.fillText(`Question: ${currentQuestionIndex + 1}/${currentQuizData.length}`, 20, 60);
+            ctx.fillText(`Score: ${score}`, CANVAS_WIDTH - 150, 60);
+        }
+
+        function drawResult() {
+            if (isAnswered) {
+                // Background overlay
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+                // Result Box
+                ctx.fillStyle = '#ecf0f1';
+                ctx.fillRect(CANVAS_WIDTH / 2 - 250, CANVAS_HEIGHT / 2 - 100, 500, 200);
+                
+                // Result Text
+                ctx.fillStyle = (resultMessage.startsWith('Correct')) ? '#27ae60' : '#e74c3c'; 
+                ctx.font = '30px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(resultMessage, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 50);
+
+                // Rationale
+                ctx.fillStyle = '#333';
+                ctx.font = '16px Arial';
+                const rationale = currentQuizData[currentQuestionIndex].rationale;
+                let rationaleWords = rationale.split(' ');
+                let rationaleLine = '';
+                let rY = CANVAS_HEIGHT / 2;
+
+                for (let n = 0; n < rationaleWords.length; n++) {
+                    let testLine = rationaleLine + rationaleWords[n] + ' ';
+                    let metrics = ctx.measureText(testLine);
+                    if (metrics.width > 480 && n > 0) {
+                        ctx.fillText(rationaleLine, CANVAS_WIDTH / 2, rY);
+                        rationaleLine = rationaleWords[n] + ' ';
+                        rY += 20;
+                    } else {
+                        rationaleLine = testLine;
+                    }
+                }
+                ctx.fillText(rationaleLine, CANVAS_WIDTH / 2, rY);
+
+
+                // Next Button
+                const nextRect = { x: CANVAS_WIDTH / 2 - 60, y: CANVAS_HEIGHT / 2 + 50, w: 120, h: 30 };
+                ctx.fillStyle = '#f39c12';
+                ctx.fillRect(nextRect.x, nextRect.y, nextRect.w, nextRect.h);
+                ctx.fillStyle = '#fff';
+                ctx.font = '18px Arial';
+                ctx.fillText('NEXT', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 65);
+            }
+        }
+        
+        function drawGameOver() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            ctx.fillStyle = '#ecf0f1';
+            ctx.font = '40px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('QUIZ FINISHED!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 50);
+            ctx.font = '30px Arial';
+            ctx.fillText(`Final Score: ${score}/${currentQuizData.length}`, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+            
+            const restartRect = { x: CANVAS_WIDTH / 2 - 100, y: CANVAS_HEIGHT / 2 + 50, w: 200, h: 40 };
+            ctx.fillStyle = '#f39c12';
+            ctx.fillRect(restartRect.x, restartRect.y, restartRect.w, restartRect.h);
+            ctx.fillStyle = '#fff';
+            ctx.font = '20px Arial';
+            ctx.fillText('RESTART', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 75);
+        }
+
+        function drawSelectionScreen() {
+            ctx.fillStyle = '#34495e';
+            ctx.font = '30px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('Choose a Subject', CANVAS_WIDTH / 2, 70);
+
+            let yOffset = 150;
+            let buttons = [];
+
+            SUBJECTS.forEach((subject, index) => {
+                const x = CANVAS_WIDTH / 2 - BUTTON_WIDTH / 2;
+                const y = yOffset + index * (BUTTON_HEIGHT + 20);
+                const rect = drawButton(x, y, BUTTON_WIDTH, BUTTON_HEIGHT, subject, '#2980b9');
+                buttons.push({ ...rect, subject: subject });
+            });
+            return buttons;
+        }
+
+        // --- Game Logic ---
+
+        function handleAnswer(userAnswer) {
+            if (isAnswered) return;
+
+            const currentQ = currentQuizData[currentQuestionIndex];
+            
+            if (userAnswer === currentQ.answer) {
+                score++;
+                resultMessage = 'Correct! 🎉';
+                if (userAnswer === true) {
+                    buttonAnimation.true = 1;
+                } else {
+                    buttonAnimation.false = 1;
+                }
+            } else {
+                resultMessage = 'Wrong! 😢';
+                 if (userAnswer === true) {
+                    buttonAnimation.true = 1;
+                } else {
+                    buttonAnimation.false = 1;
+                }
+            }
+            isAnswered = true;
+        }
+        
+        function nextQuestion() {
+            currentQuestionIndex++;
+            isAnswered = false;
+            resultMessage = '';
+            buttonAnimation.true = 0;
+            buttonAnimation.false = 0;
+            if (currentQuestionIndex >= currentQuizData.length) {
+                gameState = 'finished';
+            }
+        }
+        
+        function startGame(subject) {
+            currentQuizData = ALL_QUIZ_DATA[subject].map(q => ({...q, subject: subject}));
+            // Shuffle the questions for better replayability
+            for (let i = currentQuizData.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [currentQuizData[i], currentQuizData[j]] = [currentQuizData[j], currentQuizData[i]];
+            }
+            currentQuestionIndex = 0;
+            score = 0;
+            gameState = 'quiz';
+            isAnswered = false;
+        }
+        
+        function restartGame() {
+            gameState = 'selection';
+            currentQuestionIndex = 0;
+            score = 0;
+            isAnswered = false;
+            resultMessage = '';
+        }
+        
+        // --- Input Handler ---
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            
+            if (gameState === 'selection') {
+                const buttons = drawSelectionScreen(); 
+                buttons.forEach(btn => {
+                    if (mouseX > btn.x && mouseX < btn.x + btn.width &&
+                        mouseY > btn.y && mouseY < btn.y + btn.height) {
+                        startGame(btn.subject);
+                    }
+                });
+                return;
+            }
+
+            if (gameState === 'finished') {
+                // Handle Restart button click
+                const restartRect = { x: CANVAS_WIDTH / 2 - 100, y: CANVAS_HEIGHT / 2 + 50, w: 200, h: 40 };
+                if (mouseX > restartRect.x && mouseX < restartRect.x + restartRect.w &&
+                    mouseY > restartRect.y && mouseY < restartRect.y + restartRect.h) {
+                    restartGame();
+                }
+                return;
+            }
+
+            if (gameState === 'quiz') {
+                if (isAnswered) {
+                    // Handle NEXT button click
+                    const nextRect = { x: CANVAS_WIDTH / 2 - 60, y: CANVAS_HEIGHT / 2 + 50, w: 120, h: 30 };
+                    if (mouseX > nextRect.x && mouseX < nextRect.x + nextRect.w &&
+                        mouseY > nextRect.y && mouseY < nextRect.y + nextRect.h) {
+                        nextQuestion();
+                    }
+                    return;
+                }
+
+                // Check True button click
+                if (mouseX > TRUE_X && mouseX < TRUE_X + BUTTON_WIDTH &&
+                    mouseY > QUESTION_BUTTON_Y && mouseY < QUESTION_BUTTON_Y + BUTTON_HEIGHT) {
+                    handleAnswer(true);
+                }
+
+                // Check False button click
+                if (mouseX > FALSE_X && mouseX < FALSE_X + BUTTON_WIDTH &&
+                    mouseY > QUESTION_BUTTON_Y && mouseY < QUESTION_BUTTON_Y + BUTTON_HEIGHT) {
+                    handleAnswer(false);
+                }
+            }
+        });
+
+        // --- Main Loop ---
+
+        function gameLoop() {
+            // 1. Clear the canvas
+            ctx.fillStyle = '#ecf0f1';
+            ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            if (gameState === 'selection') {
+                drawSelectionScreen();
+            } else if (gameState === 'quiz') {
+                const currentQ = currentQuizData[currentQuestionIndex];
+                
+                // 2. Draw elements
+                drawScore();
+                drawQuestion(currentQ.question);
+
+                // Determine button colors based on state
+                let trueColor = isAnswered && currentQ.answer === true ? '#27ae60' : (isAnswered && currentQ.answer === false ? '#e74c3c' : '#3498db');
+                let falseColor = isAnswered && currentQ.answer === false ? '#27ae60' : (isAnswered && currentQ.answer === true ? '#e74c3c' : '#3498db');
+
+                // Draw buttons (animated based on current state)
+                drawButton(TRUE_X, QUESTION_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, 'TRUE', trueColor, buttonAnimation.true);
+                drawButton(FALSE_X, QUESTION_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, 'FALSE', falseColor, buttonAnimation.false);
+
+                // Draw result overlay if answered
+                drawResult();
+
+            } else if (gameState === 'finished') {
+                drawGameOver();
+            }
+
+            // Simple animation decay
+            if (buttonAnimation.true > 0) buttonAnimation.true -= 0.05;
+            if (buttonAnimation.false > 0) buttonAnimation.false -= 0.05;
+
+            // 3. Request the next frame
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- Start the Quiz ---
+        gameLoop();
+    </script>
+</body>
+</html>
